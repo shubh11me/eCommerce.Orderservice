@@ -1,6 +1,7 @@
 ﻿using eCommerce.Orderservice.BuisnessLogicLayer.HttpClients;
 using eCommerce.Orderservice.BuisnessLogicLayer.Mappers;
 using eCommerce.Orderservice.BuisnessLogicLayer.PolicyHandlers;
+using eCommerce.Orderservice.BuisnessLogicLayer.RabbitMQ;
 using eCommerce.Orderservice.BuisnessLogicLayer.ServiceContracts;
 using eCommerce.Orderservice.BuisnessLogicLayer.Services;
 using eCommerce.Orderservice.BuisnessLogicLayer.Validators;
@@ -16,6 +17,7 @@ namespace eCommerce.Orderservice.BuisnessLogicLayer
         public static IServiceCollection AddBLLayer(this IServiceCollection services,IConfiguration configuration)
         {
             services.AddTransient<UserMicroservicePolicyHandler>();
+            services.AddTransient<IRabbitMQProductNameUpdateConsumer,RabbitMQProductNameUpdateConsumer>();
             services.AddHttpClient<UserMicroserviceClient>(options => options.BaseAddress = new Uri($"http://{configuration["userMicroserviceBaseUrl"]}:{configuration["userMicroservicePort"]}")).AddPolicyHandler(
               services.BuildServiceProvider().GetRequiredService<UserMicroservicePolicyHandler>().GetRetryAsyncPolicy()
              ).AddPolicyHandler(services.BuildServiceProvider().GetRequiredService<UserMicroservicePolicyHandler>().GetCircuitBreakerPolicy());
@@ -29,6 +31,7 @@ namespace eCommerce.Orderservice.BuisnessLogicLayer
                 options.Configuration = $"{configuration["REDIS_HOST"]}:{configuration["REDIS_PORT"]}";
             });
 
+            services.AddHostedService<RabbitMQProductNameUpdateHostedService>();
             return services;
         }
     }

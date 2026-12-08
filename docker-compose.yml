@@ -17,6 +17,11 @@ services:
       - productMicroservicePort=8080
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+      - RabbitMQ_HostName=rabbitmq
+      - RabbitMQ_UserName=new_man
+      - RabbitMQ_Password=password123*
+      - RabbitMQ_Port=5672
+      - RabbitMQ_exchangeName=products.exchange
     networks:
       - orders-mongodb-network
       - ecommerce-network
@@ -48,6 +53,11 @@ services:
       MYSQL_PORT: 3306
       MYSQL_DB: ecommerceproductsdatabase
       MYSQL_USER: root
+      RabbitMQ_HostName : rabbitmq
+      RabbitMQ_Password: password123*
+      RabbitMQ_UserName: new_man
+      RabbitMQ_Port: 5672
+      RabbitMQ_exchangeName: products.exchange
     ports:
       - "5050:8080"
     networks:
@@ -80,7 +90,7 @@ services:
    image: redis:latest
    ports:
    - "6379:6379"
-   volumes:
+   volumes: 
    - E:/PROGRAMMING LANGUAGE/C#/Microservices/EcommerceMicroservices/RedisCache:/data
    networks:
    - ecommerce-network
@@ -93,6 +103,17 @@ services:
     - "4321:8080"
    networks:
     - ecommerce-network
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    stop_grace_period: 30s
+    ports:
+     - "5672:5672"
+     - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=new_man
+      - RABBITMQ_DEFAULT_PASS=password123*
+    networks:
+      - ecommerce-network
 networks:
  orders-mongodb-network:
   driver: bridge

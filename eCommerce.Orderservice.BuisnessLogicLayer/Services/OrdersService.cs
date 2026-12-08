@@ -92,8 +92,8 @@ public class OrdersService : IOrdersService
         }
 
         OrderResponse addedOrderResponse = _mapper.Map<OrderResponse>(addedOrder); //Map addedOrder ('Order' type) into 'OrderResponse' type (it invokes OrderToOrderResponseMappingProfile).
-        FetchProductDetailsInOrderReponse(ref addedOrderResponse);
-        loadUserDetailsInOrderResponse(ref addedOrderResponse);
+        await UpdateOrderResponseWithProductAndUserDetails(addedOrderResponse);
+
         return addedOrderResponse;
     }
 
@@ -151,8 +151,8 @@ public class OrdersService : IOrdersService
         }
 
         OrderResponse updatedOrderResponse = _mapper.Map<OrderResponse>(updatedOrder); //Map updatedOrder ('Order' type) into 'OrderResponse' type (it invokes OrderToOrderResponseMappingProfile).
-        FetchProductDetailsInOrderReponse(ref updatedOrderResponse);
-        loadUserDetailsInOrderResponse(ref updatedOrderResponse);
+        await UpdateOrderResponseWithProductAndUserDetails(updatedOrderResponse);
+
         return updatedOrderResponse;
     }
 
@@ -180,8 +180,7 @@ public class OrdersService : IOrdersService
             return null;
 
         OrderResponse orderResponse = _mapper.Map<OrderResponse>(order);
-        FetchProductDetailsInOrderReponse(ref orderResponse);
-        loadUserDetailsInOrderResponse(ref orderResponse);
+        await UpdateOrderResponseWithProductAndUserDetails(orderResponse);
         return orderResponse;
     }
 
@@ -192,41 +191,49 @@ public class OrdersService : IOrdersService
 
 
         IEnumerable<OrderResponse?> orderResponses = _mapper.Map<IEnumerable<OrderResponse>>(orders);
-        return orderResponses.Select(temp =>
+        var orderResponses1 = orderResponses.Select(async temp =>
         {
             if (temp != null)
             {
-                FetchProductDetailsInOrderReponse(ref temp);
-                loadUserDetailsInOrderResponse(ref temp);
+                await UpdateOrderResponseWithProductAndUserDetails(temp);
             }
             return temp;
-        }).ToList();
+        });
+        await Task.WhenAll(orderResponses1);
+        return orderResponses1.Select(orders => orders.Result).ToList();
     }
+
 
 
     public async Task<List<OrderResponse?>> GetOrders()
     {
         IEnumerable<Order?> orders = await _ordersRepository.GetOrders();
         IEnumerable<OrderResponse?> orderResponses = _mapper.Map<IEnumerable<OrderResponse>>(orders);
-        return orderResponses.Select(temp =>
+        var orderResponses1 = orderResponses.Select(async temp =>
         {
             if (temp != null)
             {
-                FetchProductDetailsInOrderReponse(ref temp);
-                loadUserDetailsInOrderResponse(ref temp);
+                await UpdateOrderResponseWithProductAndUserDetails(temp);
             }
             return temp;
-        }).ToList();
+        });
+        await Task.WhenAll(orderResponses1);
+        return orderResponses1.Select(orders=>orders.Result).ToList();
     }
 
-    private void FetchProductDetailsInOrderReponse(ref OrderResponse orderResponse)
+    private async Task UpdateOrderResponseWithProductAndUserDetails(OrderResponse orderResponse)
+    {
+        await Task.WhenAll(FetchProductDetailsInOrderReponse(orderResponse),loadUserDetailsInOrderResponse(orderResponse));
+    }
+
+    private async Task FetchProductDetailsInOrderReponse(OrderResponse orderResponse)
     {
         for (int i = 0; i < orderResponse.OrderItems.Count; i++)
         {
             try
             {
                 OrderItemResponse orderItem = orderResponse.OrderItems[i];
-                ProductResponse product = _productMicroserviceClient.GetProductByProductID(orderItem.ProductID).Result;
+                ProductResponse product = await _productMicroserviceClient.GetProductByProductID(orderItem.ProductID);
                 if (product is null) continue;
                 _mapper.Map<ProductResponse,OrderItemResponse>(product, orderResponse.OrderItems[i]);
             }
@@ -239,11 +246,11 @@ public class OrdersService : IOrdersService
         }
     }
 
-    private void loadUserDetailsInOrderResponse(ref OrderResponse orderResponse)
+    private async Task loadUserDetailsInOrderResponse(OrderResponse orderResponse)
     {
         try
         {
-            UserDTO user = _userMicroserviceClient.GetUserByUserId(orderResponse.UserID).Result;
+            UserDTO user = await _userMicroserviceClient.GetUserByUserId(orderResponse.UserID);
             if(user is null) return;
             _mapper.Map<UserDTO,OrderResponse>(user, orderResponse);
         }

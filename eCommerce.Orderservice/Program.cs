@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
-
 builder.Services.AddDataLayer(builder.Configuration);
 builder.Services.AddBLLayer(builder.Configuration);
 
